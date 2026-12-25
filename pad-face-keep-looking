@@ -1,0 +1,22 @@
+#!/bin/bash
+# 얼굴을 못 알아본 뒤 비밀번호 칸이 떠 있는 동안에도 30초 더 본다. 알아보면 잠금을 푼다.
+# PAM(pam_exec)에서는 바로 끝나고, 일은 임시 서비스 pad-face-keep이 한다. 잠금이 풀리면 스스로 멈춘다.
+find_session() {
+  for s in $(loginctl list-sessions --no-legend | awk -v u="$PAM_USER" '$3 == u { print $1 }'); do
+    p=$(loginctl show-session "$s" -p Class -p Seat -p Remote -p LockedHint)
+    [[ $p == *Remote=no* && $p == *Seat=seat0* && $p == *Class=user* && $p == *LockedHint=yes* ]] && { echo "$s"; return 0; }
+  done
+  return 1
+}
+[ -n "$PAM_USER" ] && s=$(find_session) || exit 1
+if [ "$1" != run ]; then
+  exec systemd-run --collect --quiet --unit=pad-face-keep --setenv=PAM_USER="$PAM_USER" "$0" run
+fi
+sed 's/^timeout=.*/timeout=30/' /etc/pad-face.conf > /run/pad-face-keep.conf
+PAD_FACE_CONF=/run/pad-face-keep.conf /usr/local/bin/pad-face verify & f=$!
+while kill -0 $f 2>/dev/null; do
+  sleep 0.3
+  [ "$(loginctl show-session "$s" -p LockedHint --value)" = yes ] || { kill $f; exit 0; }
+done
+wait $f && [ "$(loginctl show-session "$s" -p LockedHint --value)" = yes ] && { logger -t pad-face "recognised while the password box was open"; loginctl unlock-session "$s"; }
+exit 0

@@ -1,0 +1,25 @@
+# never publish: firmware, images, keys, logins, device data
+*.img
+*.bin
+*.mbn
+*.elf
+*.ko
+*.o
+*.so
+*.deb
+*.tar
+*.tar.*
+*.faces
+*.onnx
+*.npy
+*.mkv
+login.txt
+rdp-login.txt
+bd-address
+sn.img
+firmware/
+backup/
+stock/
+work/
+out/
+certs/

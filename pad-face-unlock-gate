@@ -1,0 +1,14 @@
+#!/bin/sh
+# Face recognition only unlocks a session that is already running and locked;
+# the first login always needs the password.
+[ -n "$PAM_USER" ] || exit 1
+systemctl stop pad-face-keep 2>/dev/null  # free the camera from the previous attempt
+for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$PAM_USER" '$3 == u { print $1 }'); do
+	p=$(loginctl show-session "$s" -p Class -p Seat -p Remote -p LockedHint 2>/dev/null)
+	case "$p" in *Remote=yes*) continue ;; esac
+	case "$p" in *Seat=seat0*) ;; *) continue ;; esac
+	case "$p" in *Class=user*) ;; *) continue ;; esac
+	case "$p" in *LockedHint=yes*) logger -t pad-face-gate "locked: face"; exit 0 ;; esac
+done
+logger -t pad-face-gate "not a locked session: password only"
+exit 1
